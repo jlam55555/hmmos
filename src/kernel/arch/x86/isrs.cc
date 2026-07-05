@@ -86,6 +86,8 @@ void isr_pf(uint32_t ivec, RegisterFrame reg_frame, uint32_t error_code,
   size_t faulted_addr;
   __asm__ volatile("mov %%cr2, %0" : "=r"(faulted_addr));
 
+  nonstd::printf("NOCOMMIT page fault @ 0x%x\r\n", faulted_addr);
+
   // Page faults should only happen in process context.
   auto *proc = curr_proc();
   ASSERT(proc != nullptr);
@@ -111,7 +113,7 @@ void isr_pf(uint32_t ivec, RegisterFrame reg_frame, uint32_t error_code,
                    "pk=%d ss=%d sgx=%d @ 0x%x. Process killed.\r\n",
                    err.w, err.u, err.r, err.i, err.pk, err.ss, err.sgx,
                    faulted_addr);
-    proc->exit(1);
+    std::move(*proc).exit(1);
   }
 
   // If we've reached here, the page is not present. See if it exists
@@ -137,7 +139,7 @@ void isr_pf(uint32_t ivec, RegisterFrame reg_frame, uint32_t error_code,
         nonstd::printf("Segfault due to permissions issue when loading new "
                        "page. w=%d i=%d @ 0x%x. Process killed.\r\n",
                        err.w, err.i, faulted_addr);
-        proc->exit(1);
+        std::move(*proc).exit(1);
       }
     }
 
@@ -146,10 +148,13 @@ void isr_pf(uint32_t ivec, RegisterFrame reg_frame, uint32_t error_code,
       mem::virt::vmalloc(
           (void *)util::algorithm::floor_pow2<PG_SZ>(faulted_addr), 1,
           /*writable=*/vma.prot.writable);
+      nonstd::printf("NOCOMMIT anonymous private page 123213123132123213\r\n");
     } else {
       // Map file-backed (or anonymous shared) page.
       auto lease = fs::cache::get(
           vma.dentry->inode, util::algorithm::floor_pow2<PG_SZ>(vma.offset));
+      nonstd::printf("NOCOMMIT FOUND PAGE 0x%x 32132132132421412414124\r\n",
+                     (size_t)lease.value().page);
       const uint64_t paddr = mem::get_pfa()->get_paddr(*lease.value().page);
       mem::virt::map(paddr,
                      (void *)util::algorithm::floor_pow2<PG_SZ>(faulted_addr),
@@ -160,7 +165,7 @@ void isr_pf(uint32_t ivec, RegisterFrame reg_frame, uint32_t error_code,
 
   nonstd::printf("Segfault @ 0x%x for non-present page. Process killed.\r\n",
                  faulted_addr);
-  proc->exit(1);
+  std::move(*proc).exit(1);
 }
 
 void isr_syscall(uint32_t ivec, RegisterFrame reg_frame, InterruptFrame frame) {
@@ -176,10 +181,19 @@ void isr_syscall(uint32_t ivec, RegisterFrame reg_frame, InterruptFrame frame) {
   switch (syscall) {
   case proc::Syscall::Exit:
     nonstd::printf("Processing exit syscall w/ retcode %u\r\n", reg_frame.ebx);
-    proc->exit(reg_frame.ebx);
+    // \a exit() doesn't return.
+    std::move(*proc).exit(reg_frame.ebx);
+    __builtin_unreachable();
+  case proc::Syscall::Exec: {
+    nonstd::printf("NOCOMMIT Processing exec syscall\r\n");
+    fs::Result res{};
+    // This won't return if \a exec() succeeds.
+    auto *new_proc = proc->exec("/BIN/INIT", res);
+    ASSERT(res != fs::Result::Ok);
+    nonstd::printf("NOCOMMIT exec failed with reason %s\r\n",
+                   result_to_str(res));
     return;
-  case proc::Syscall::Exec:
-    return;
+  }
   default:
     nonstd::printf("Unknown syscall %u\r\n", nonstd::to_underlying(syscall));
     ASSERT(false);

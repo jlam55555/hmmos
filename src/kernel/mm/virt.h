@@ -48,7 +48,6 @@
 #include "page_table.h"
 #include <cassert>
 #include <cstddef>
-#include <functional>
 
 namespace mem::virt {
 

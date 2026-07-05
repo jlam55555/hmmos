@@ -14,7 +14,6 @@
 #include "util/algorithm.h"
 #include "util/assert.h"
 #include <cstddef>
-#include <functional>
 #include <limits>
 
 namespace sched {
@@ -67,6 +66,54 @@ ThreadID Scheduler::new_thread(proc::Process *proc, void (*fcn)(void *),
   return thread->tid;
 }
 
+void Scheduler::recycle_thread(ThreadID tid, proc::Process *new_proc,
+                               void (*fcn)(void *), void *data) {
+  auto it = tid_map.find(tid);
+  ASSERT(it != tid_map.end() && it->second != nullptr);
+  KernelThread *thread = it->second;
+  ASSERT(thread->proc != nullptr);
+
+  auto *stack_bot =
+      (char *)util::algorithm::floor_pow2<PG_SZ>((size_t)thread->stack);
+  auto *stack_top = stack_bot + PG_SZ;
+  // #if 0
+  //   // NOCOMMIT
+  //   // This nukes the stack btw.
+  //   nonstd::memset(stack_bot, 0, PG_SZ);
+  // #endif
+  // #if 0
+  //   // I don't think we need to set this if we're immediately scheduling the
+  //   current thread. thread->stack = arch::sched::setup_stack(stack_top,
+  //   thread, fcn, data);
+  // #endif
+  auto *old_proc = thread->proc;
+  nonstd::printf("NOCOMMIT old_proc=%xu new_proc=%xu pd=%xu\r\n",
+                 (uintptr_t)old_proc, (uintptr_t)new_proc,
+                 (uintptr_t)arch::page_table::get_page_directory());
+
+  // We have to atomically destruct the old process and point the
+  // scheduler at the new process, otherwise the scheduler may
+  // schedule to an invalid process. The exact order of the process
+  // dtor nand setting thread->proc doesn't matter.
+  mutex_lock();
+  thread->proc = new_proc;
+  delete old_proc;
+  mutex_unlock();
+
+  new_proc->enter_virtual_address_space();
+  // NOCOMMIT
+  // arch::page_table::set_page_directory(new_proc->page_directory);
+
+  // This can only happen when exec() is called from the current
+  // thread.
+  ASSERT(running == thread);
+
+  nonstd::printf("NOCOMMIT got here 12345 pd=%xu\r\n",
+                 (uintptr_t)arch::page_table::get_page_directory());
+
+  (*fcn)(data);
+}
+
 const KernelThread *Scheduler::choose_task() const {
   ASSERT(running);
 
@@ -91,6 +138,9 @@ void Scheduler::schedule(bool switch_stack) {
 
   KernelThread *new_task = const_cast<KernelThread *>(choose_task());
   KernelThread *current_task = running;
+
+  nonstd::printf("NOCOMMIT current_task=0x%x new_task=0x%x\r\n",
+                 (size_t)running, (size_t)new_task);
 
   // We should always be able to find a new task since there is a
   // dummy (always-schedulable) task.

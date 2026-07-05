@@ -91,6 +91,11 @@ public:
   /// with a userspace process.
   ThreadID new_thread(proc::Process *proc, void (*fcn)(void *), void *data);
 
+  /// Reuse a thread for a new process during \a exec() to avoid
+  /// memory allocation and preserve thread ID.
+  void recycle_thread(ThreadID tid, proc::Process *new_proc,
+                      void (*fcn)(void *), void *data);
+
   /// Print scheduler stats, for debugging purposes.
   void print_stats() const;
 
@@ -126,6 +131,8 @@ public:
     ASSERT(implies(proc != nullptr, curr_proc_override == nullptr));
     curr_proc_override = proc;
   }
+
+  size_t runnable_threads() const { return runnable.size(); }
 
 private:
   // For unit testing

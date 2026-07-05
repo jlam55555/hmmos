@@ -377,8 +377,8 @@ extern "C" void __assert_fail(const char *assertion, const char *file,
 // stdlib.h
 ////////////////////////////////////////////////////////////////////////////////
 
-extern "C" std::ldiv_t ldiv(long numer, long denom) throw() {
-  std::ldiv_t ret;
+extern "C" ldiv_t ldiv(long numer, long denom) throw() {
+  ldiv_t ret;
 
   ret.quot = numer / denom;
   ret.rem = numer - denom * ret.quot;

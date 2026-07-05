@@ -5,17 +5,12 @@
 ///
 /// TODO: make this thread-safe
 
-#include "drivers/ahci.h"
 #include "drivers/device.h"
 #include "fs/vfs.h"
-#include "libc_minimal.h"
-#include "memdefs.h"
-#include "nonstd/allocator.h"
-#include "nonstd/libc.h"
-#include "nonstd/memory.h"
 #include "nonstd/node_hash_map.h"
 #include "nonstd/string_view.h"
-#include <functional>
+#include "util/small_function.h"
+#include <array>
 #include <optional>
 
 namespace fs::fat32 {
@@ -120,9 +115,6 @@ private:
 
   /// Helper function for iterating directories on disk.
   ///
-  /// std::function isn't the best for performance; this can be easily
-  /// changed to a function template parameter if wanted.
-  ///
   /// This is NOT reentrant-safe, i.e. \ref cb() may not call \ref
   /// iterate_dir().
   ///
@@ -130,7 +122,7 @@ private:
   /// \param cb Callback to call on each directory entry. If it
   ///           returns true, stop iterating the directory.
   void iterate_dir(uint32_t dir_cluster,
-                   std::function<bool(const DirectoryEntry *)> cb);
+                   util::SmallFunction<bool(const DirectoryEntry *)> cb);
 
   /// Returns the LBA of the sector containing the FAT entry for \a cluster.
   ///

@@ -8,3 +8,17 @@ void exit(int status) {
           : "rm"(status));
   __builtin_unreachable();
 }
+
+bool exec() {
+#if 0
+  // NOCOMMIT ACCEPT ARG
+#endif
+  __asm__("mov $0x02, %%eax;"
+          "int $0x80"
+          :
+          :);
+#if 1
+  // NOCOMMIT working here
+  __builtin_unreachable();
+#endif
+}

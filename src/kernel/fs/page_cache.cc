@@ -3,8 +3,6 @@
 #include "mm/page_frame_allocator.h"
 #include "mm/virt.h"
 
-#include <functional>
-
 namespace fs::cache {
 
 namespace {
@@ -29,11 +27,10 @@ PageCacheEntry fetch_page(const PageCacheKey &key) {
 
 } // namespace
 
-// NOCOMMIT
 PageCacheEntry::PageCacheEntry(mem::phys::PageFrameDescriptor *_page,
                                drivers::BlockDevice *dev)
     : page{_page} {
-  // TODO: store _dev into the page frame descriptor so that we know
+  // NOCOMMIT: store _dev into the page frame descriptor so that we know
   // how to flush the page and clear it on destruction
 }
 PageCacheEntry::~PageCacheEntry() = default;

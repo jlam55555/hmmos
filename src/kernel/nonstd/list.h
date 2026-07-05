@@ -2,6 +2,7 @@
 
 #include "nonstd/allocator.h"
 #include "util/assert.h"
+#include <algorithm>
 #include <cstddef>
 #include <initializer_list>
 #include <iterator>

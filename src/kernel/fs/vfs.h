@@ -48,6 +48,7 @@
 #include "nonstd/string.h"
 #include "nonstd/string_view.h"
 #include "nonstd/vector.h"
+#include "sys/types.h"
 #include "util/intrusive_list.h"
 #include "util/objutil.h"
 #include <optional>

@@ -6,6 +6,7 @@
 #include "perf.h"
 #include "util/algorithm.h"
 #include "util/assert.h"
+#include <algorithm>
 #include <cstddef>
 
 namespace arch::page_table {
@@ -261,7 +262,7 @@ void unmap_at(PageTableEntry *pte, void *virt) {
   // context switching. For now always invlpg for simplicity.
   __asm__ volatile("invlpg %0" : : "m"(*(unsigned *)virt));
 
-  nonstd::printf("NOCOMMIT unmapping page at 0x%x\r\n", (unsigned)virt);
+  // nonstd::printf("NOCOMMIT unmapping page at 0x%x\r\n", (unsigned)virt);
 }
 
 bool mark_uncacheable(void *virt) {
@@ -275,7 +276,7 @@ bool mark_uncacheable(void *virt) {
 }
 
 PageDirectoryEntry *clone_kernel_page_directory(PageDirectoryEntry *orig) {
-  // TODO: more complex logic for handilng exec/fork. For exec, we can
+  // TODO: more complex logic for handling exec/fork. For exec, we can
   // consider starting from the canonical page directory, but if the
   // code is correct it should be equivalent to copying the current
   // page directory.
@@ -316,6 +317,13 @@ PageDirectoryEntry *clone_kernel_page_directory(PageDirectoryEntry *orig) {
 }
 
 void delete_cloned_page_directory(PageDirectoryEntry *pd) {
+  if (pd == get_page_directory()) {
+    // Ensure we do not end up with an invalid mapping if the current
+    // mapping is deleted from underneath us.
+    set_page_directory(get_canonical_pt());
+    nonstd::printf("NOCOMMIT AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\r\n");
+  }
+
   constexpr size_t high_mem_offset =
       mem::virt::hhdm_start / HUGE_PG_SZ * sizeof(PageDirectoryEntry);
   static_assert(high_mem_offset == 0x0C00);
@@ -332,9 +340,6 @@ void delete_cloned_page_directory(PageDirectoryEntry *pd) {
     ::operator delete(pt);
   }
   ::operator delete(pd);
-
-  // To be safe, let's revert back to the kernel canonical mapping.
-  set_page_directory(get_canonical_pt());
 }
 
 void set_page_directory(PageDirectoryEntry *pde) {

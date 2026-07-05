@@ -17,6 +17,7 @@ enum class Result : uint16_t {
   // Generic reasons
   Unsupported,
   InvalidArgs,
+  NoMem,
 
   // VFS
   IsDirectory,
@@ -39,6 +40,7 @@ inline const char *result_to_str(Result res) {
     X(Ok);
     X(Unsupported);
     X(InvalidArgs);
+    X(NoMem);
     X(IsDirectory);
     X(IsFile);
     X(FileNotFound);

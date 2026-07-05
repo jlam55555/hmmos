@@ -23,8 +23,10 @@
 
 #include "fs/result.h"
 #include "fs/vfs.h"
+#include "nonstd/string_view.h"
 #include "page_table.h"
 #include "sched/kthread.h"
+#include <cstddef>
 
 namespace proc {
 
@@ -116,6 +118,11 @@ public:
   /// 3. File descriptors are closed by destructing \ref fds.
   ~Process() = default;
 
+  /// Initialize thread. Called by \a fork() after construction. Not
+  /// called by \a exec() after construction because the original
+  /// process's kernel thread is reused.
+  void init_thread();
+
   fs::FileDescriptor open(nonstd::string_view path, fs::Result &res);
   void close(fs::FileDescriptor fd, fs::Result &res);
   void creat(nonstd::string_view path, fs::Result &res);
@@ -192,7 +199,8 @@ public:
              VirtualMemoryArea::Flags flags, fs::FileDescriptor fd,
              size_t offset, fs::Result &res);
   ssize_t read(fs::FileDescriptor fd, void *buf, size_t count, fs::Result &res);
-  void exit(int status);
+  void exit(int status) &&;
+  Process *exec(nonstd::string_view path, fs::Result &res);
 
   /// Used by page fault handler.
   const nonstd::list<VirtualMemoryArea> &get_vmas() const { return vmas; }

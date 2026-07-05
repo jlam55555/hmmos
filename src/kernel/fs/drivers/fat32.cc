@@ -11,7 +11,6 @@
 #include "perf.h"
 #include "util/algorithm.h"
 #include "util/assert.h"
-#include <functional>
 
 namespace {
 
@@ -171,8 +170,8 @@ static_assert(sizeof(DirectoryEntry) == 32);
 Inode::Inode(unsigned _id, Filesystem &_fs, uint32_t _start_cluster,
              uint32_t _file_sz_bytes, bool _is_directory,
              std::array<char, 13> _name)
-    : fs::Inode{_fs, _id, _file_sz_bytes, _is_directory}, start_cluster{
-                                                              _start_cluster} {
+    : fs::Inode{_fs, _id, _file_sz_bytes, _is_directory},
+      start_cluster{_start_cluster} {
   nonstd::strncpy(name, _name.data(), _name.size());
   const auto [_, inserted] =
       get_fs().start_cluster_to_inode.try_emplace(start_cluster, this);
@@ -226,7 +225,7 @@ Inode *Inode::lookup(nonstd::string_view _name, Result &res) const {
   const auto path_component_8_3 = convert_normal_to_8_3_filename(_name);
 
   std::optional<DirectoryEntry> dirent;
-  get_fs().iterate_dir(start_cluster, [&](const auto *it) {
+  const auto iter_cb = [&](const DirectoryEntry *it) {
     // Note: VFAT is not supported.
     if (nonstd::string_view{path_component_8_3.data(), 11} ==
         nonstd::string_view{it->short_filename, 11}) {
@@ -234,7 +233,8 @@ Inode *Inode::lookup(nonstd::string_view _name, Result &res) const {
       return true;
     }
     return false;
-  });
+  };
+  get_fs().iterate_dir(start_cluster, {iter_cb, util::LambdaRef{}});
 
   if (!dirent) {
     res = Result::FileNotFound;
@@ -310,8 +310,9 @@ uint32_t Filesystem::get_fat_sector_for_cluster(uint32_t cluster) {
   return fat_offset_lba + mask_cluster(cluster) / fat_entries_per_sector;
 }
 
-void Filesystem::iterate_dir(uint32_t dir_cluster,
-                             std::function<bool(const DirectoryEntry *)> cb) {
+void Filesystem::iterate_dir(
+    uint32_t dir_cluster,
+    util::SmallFunction<bool(const DirectoryEntry *)> cb) {
   // This is more naturally written recursively, but it is iterative
   // to avoid stack overflows.
   while (1) {

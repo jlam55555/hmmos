@@ -1,10 +1,12 @@
 #pragma once
 
 #include "nonstd/allocator.h"
+#include "nonstd/libc.h"
 #include "util/assert.h"
 #include <algorithm>
 #include <cstdlib>
 #include <iterator>
+#include <sys/types.h>
 
 namespace nonstd {
 
@@ -213,7 +215,9 @@ private:
     value_type &operator[](difference_type n) const { return *(*this + n); }
 
     // implicit const_iterator conversion
-    operator auto() const requires(!std::is_const_v<T>) {
+    operator auto() const
+      requires(!std::is_const_v<T>)
+    {
       return *reinterpret_cast<const IterImpl<const T> *>(this);
     }
 
@@ -221,8 +225,8 @@ private:
     friend deque;
     explicit IterImpl(U **_blocks, size_t _block_count, size_t _start_block,
                       size_t _idx)
-        : blocks{_blocks}, block_count{_block_count},
-          start_block{_start_block}, idx{_idx} {}
+        : blocks{_blocks}, block_count{_block_count}, start_block{_start_block},
+          idx{_idx} {}
 
     // Note we store a lot of state in this iterator.
     //
@@ -275,7 +279,7 @@ private:
   /// Returns (block, element) index.
   static std::pair<size_t, size_t>
   get_block_elem_idx(size_t idx, size_t _start_block, size_t _block_count) {
-    const std::ldiv_t block_elem = ldiv(idx, (long)elems_per_block);
+    const nonstd::ldiv_t block_elem = nonstd::ldiv(idx, (long)elems_per_block);
     return std::pair{(_start_block + block_elem.quot) % _block_count,
                      block_elem.rem};
   }

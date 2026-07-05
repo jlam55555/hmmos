@@ -70,8 +70,13 @@ public:
       : sched{_sched}, prev_pd{arch::page_table::get_page_directory()} {
     sched.override_curr_proc(&proc);
     arch::page_table::set_page_directory(page_directory);
+
+    nonstd::printf("NOCOMMIT prev_pd=0x%x new_pd=0x%x ==================>\r\n",
+                   (size_t)prev_pd, (size_t)page_directory);
   }
   ~ScopedEnterProcContext() {
+    nonstd::printf(
+        "NOCOMMIT reverting page directory ===================<\r\n");
     arch::page_table::set_page_directory(prev_pd);
     sched.override_curr_proc(nullptr);
   }
@@ -111,7 +116,9 @@ Process::Process(sched::Scheduler &_sched, nonstd::string_view bin_path,
   esp3 = (void *)stack_top;
 
   // TODO: open stdin/stdout/stderr
+}
 
+void Process::init_thread() {
   tid = sched.new_thread(
       this,
       [](void *p) { reinterpret_cast<Process *>(p)->jump_to_userspace(); },
@@ -213,6 +220,9 @@ void Process::lseek(fs::FileDescriptor fd, ssize_t offset, Seek whence,
 void *Process::mmap(size_t addr, size_t length, VirtualMemoryArea::Access prot,
                     VirtualMemoryArea::Flags flags, fs::FileDescriptor fd,
                     size_t offset, fs::Result &res) {
+  nonstd::printf("NOCOMMIT mmap addr=0x%x fd=%d len=0x%x\r\n", addr, fd,
+                 length);
+
   fs::Dentry *dentry = nullptr;
   if (fd != fs::InvalidFD) {
     if (fd >= fds.size() || fds[fd] == std::nullopt) {
@@ -261,7 +271,7 @@ ssize_t Process::read(fs::FileDescriptor fd, void *buf, size_t count,
   return rval;
 }
 
-void Process::exit(int status) {
+void Process::exit(int status) && {
   ASSERT(tid != sched::InvalidTID);
   auto tmp_tid = tid;
   auto &tmp_sched = sched;
@@ -278,6 +288,46 @@ void Process::exit(int status) {
   // doesn't continue past destroy_thread(). If not, execution will
   // continue in the current thread.
   tmp_sched.destroy_thread(tmp_tid);
+}
+
+Process *Process::exec(nonstd::string_view path, fs::Result &res) {
+  ASSERT(tid != sched::InvalidTID);
+
+  auto *new_proc = new Process(sched, path, res);
+  if (new_proc == nullptr) {
+    // OOM
+    res = fs::Result::NoMem;
+    return nullptr;
+  } else if (res != fs::Result::Ok) {
+    delete new_proc;
+    return nullptr;
+  }
+
+  nonstd::printf("NOCOMMIT got here 1\r\n");
+  new_proc->tid = tid;
+
+  // NOCOMMIT
+  // delete this;
+  nonstd::printf(
+      "NOCOMMIT got here 2 pd_old=%xu pd_new=%xu curr_pd=%xu\r\n",
+      (uintptr_t)(arch::page_table::PageDirectoryEntry *)page_directory,
+      (uintptr_t)(arch::page_table::PageDirectoryEntry *)
+          new_proc->page_directory,
+      (uintptr_t)arch::page_table::get_page_directory());
+  // arch::page_table::set_page_directory(new_proc->page_directory);
+  nonstd::printf("NOCOMMIT got here 2.5 curr_pd=%xu\r\n",
+                 (uintptr_t)arch::page_table::get_page_directory());
+  new_proc->sched.recycle_thread(
+      new_proc->tid, new_proc,
+      [](void *p) { reinterpret_cast<Process *>(p)->jump_to_userspace(); },
+      new_proc);
+  nonstd::printf("NOCOMMIT got here 3\r\n");
+  __builtin_unreachable();
+
+#if 0
+  // NOCOMMIT: this will nuke the stack. so we actually have to
+  // schedule away while we're doing this.
+#endif
 }
 
 // TODO: implement these
@@ -435,6 +485,8 @@ void Process::map_elf_segments(nonstd::string_view bin_path, fs::Result &res) {
 }
 
 void Process::jump_to_userspace() {
+  nonstd::printf("NOCOMMIT jump to userspace\r\n");
+
   // Set esp0 to the top of the current (4KB) stack. This will clobber
   // the small part of the existing stack (which should only be the
   // stack frame of \a jump_to_userspace), but that's okay and
@@ -449,6 +501,7 @@ void Process::jump_to_userspace() {
 Process::ScopedPageDirectory::ScopedPageDirectory() {
   data = arch::page_table::clone_kernel_page_directory(
       arch::page_table::get_page_directory());
+  ASSERT(data != nullptr);
 }
 
 Process::ScopedPageDirectory::~ScopedPageDirectory() {

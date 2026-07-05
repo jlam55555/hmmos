@@ -115,13 +115,17 @@ __attribute__((noreturn)) void entry() {
 
   nonstd::printf("Creating the init process...\r\n");
   fs::Result res{};
-  new proc::Process(scheduler, "/BIN/INIT", res);
+  auto proc = new proc::Process(scheduler, "/BIN/INIT", res);
+  proc->init_thread();
   ASSERT(res == fs::Result::Ok);
 
   // This becomes the idle task.
   nonstd::printf("Finished init...\r\n");
   for (;;) {
-    nonstd::printf("Idle task scheduled...\r\n");
+    nonstd::printf(
+        "Idle task scheduled... total %u free %u pages %u threads\r\n",
+        mem::get_pfa()->get_total_pages(), mem::get_pfa()->get_free_pages(),
+        scheduler.runnable_threads());
     hlt;
   }
 }

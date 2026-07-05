@@ -28,9 +28,9 @@
 #include "util/assert.h"
 #include "util/intrusive_list.h"
 #include "util/objutil.h"
+#include "util/small_function.h"
 
 #include <cstddef>
-#include <functional>
 
 namespace util {
 
@@ -39,8 +39,8 @@ private:
   struct Node : IntrusiveListHead<Node> {
     template <std::convertible_to<K> _K, std::convertible_to<V> _V>
     Node(LRUCache<K, V> &_cache, _K &&_key, _V &&_val)
-        : cache{_cache}, key{std::forward<_K>(_key)}, val{std::forward<_V>(
-                                                          _val)} {}
+        : cache{_cache}, key{std::forward<_K>(_key)},
+          val{std::forward<_V>(_val)} {}
 
     // TODO mutex
     LRUCache<K, V> &cache;
@@ -108,8 +108,8 @@ public:
   ///                        the invocation)
   /// \param _on_evict callback to notify the client of a cache
   ///                  eviction
-  LRUCache(std::function<V(const K &)> _populate_cache,
-           std::function<void(const K &, const V &)> _on_evict)
+  LRUCache(util::SmallFunction<V(const K &)> _populate_cache,
+           util::SmallFunction<void(const K &, const V &)> _on_evict)
       : populate_cache{_populate_cache}, on_evict{_on_evict} {}
 
   /// Lookup an item in the cache. If it doesn't exist, atomically
@@ -196,8 +196,8 @@ private:
   /// Everything in this list should have refcount 0.
   IntrusiveListHead<Node> lru;
 
-  std::function<V(const K &)> populate_cache;
-  std::function<void(const K &, const V &)> on_evict;
+  util::SmallFunction<V(const K &)> populate_cache;
+  util::SmallFunction<void(const K &, const V &)> on_evict;
 };
 
 } // namespace util

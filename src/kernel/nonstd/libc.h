@@ -11,7 +11,6 @@
 #include <cstdbool>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 
 extern "C" {
 namespace nonstd {
@@ -102,7 +101,11 @@ int vsnprintf(char *s, size_t n, const char *fmt, va_list)
 ////////////////////////////////////////////////////////////////////////////////
 // stdlib.h
 ////////////////////////////////////////////////////////////////////////////////
-std::ldiv_t ldiv(long x, long y);
+struct ldiv_t {
+  long quot;
+  long rem;
+};
+ldiv_t ldiv(long x, long y) throw();
 
 } // namespace nonstd
 }

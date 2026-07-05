@@ -32,6 +32,9 @@ class PageFrameDescriptor {
   NON_MOVABLE(PageFrameDescriptor);
 
 public:
+  PageFrameDescriptor() = default;
+  ~PageFrameDescriptor() = default;
+
   bool allocated : 1 = false;
 
   /// "Unusable" rather than "usable" since this is faster to
